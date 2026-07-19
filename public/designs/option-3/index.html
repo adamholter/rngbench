@@ -1,0 +1,425 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="RNGBench measures how seven flagship language models choose random numbers from 0 to 100.">
+  <title>RNGBench — Precision Lab</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --paper: #f8f9f7;
+      --paper-cool: #f1f5f7;
+      --ink: #1d2429;
+      --muted: #647078;
+      --rule: #cdd5d8;
+      --rule-strong: #9ca8ae;
+      --cobalt: #1558d6;
+      --cobalt-soft: #dbe7fb;
+      --coral: #e05c46;
+      --mono: ui-monospace, "SFMono-Regular", "Cascadia Code", "Roboto Mono", Menlo, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    html { background: var(--paper); }
+
+    body {
+      margin: 0;
+      min-width: 320px;
+      color: var(--ink);
+      background:
+        linear-gradient(to right, transparent calc(50% - .5px), rgba(52, 68, 76, .025) calc(50% - .5px), rgba(52, 68, 76, .025) calc(50% + .5px), transparent calc(50% + .5px)),
+        var(--paper);
+      font-family: var(--sans);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a { color: inherit; }
+
+    .shell {
+      width: min(1240px, calc(100% - 64px));
+      margin: 0 auto;
+    }
+
+    header {
+      height: 74px;
+      border-bottom: 1px solid var(--rule);
+    }
+
+    .masthead {
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .brand {
+      display: flex;
+      align-items: baseline;
+      gap: 13px;
+      text-decoration: none;
+      font-weight: 690;
+      font-size: 17px;
+    }
+
+    .brand span {
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+    }
+
+    .explore {
+      position: relative;
+      padding: 11px 24px 11px 0;
+      color: var(--ink);
+      font-size: 13px;
+      font-weight: 650;
+      text-decoration: none;
+    }
+
+    .explore::after {
+      content: "→";
+      position: absolute;
+      right: 0;
+      color: var(--cobalt);
+      font-family: var(--mono);
+      transition: transform .18s ease;
+    }
+
+    .explore:hover::after,
+    .explore:focus-visible::after { transform: translateX(4px); }
+
+    .explore:focus-visible,
+    .brand:focus-visible {
+      outline: 2px solid var(--cobalt);
+      outline-offset: 5px;
+    }
+
+    main { padding: 64px 0 48px; }
+
+    .intro {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(300px, 440px);
+      align-items: end;
+      gap: 84px;
+      padding-bottom: 50px;
+    }
+
+    h1 {
+      max-width: 720px;
+      margin: 0;
+      font-size: clamp(42px, 5.15vw, 70px);
+      font-weight: 570;
+      line-height: .98;
+      letter-spacing: -.045em;
+    }
+
+    h1 em {
+      color: var(--cobalt);
+      font-style: normal;
+    }
+
+    .intro-copy {
+      margin: 0 0 2px;
+      color: #465159;
+      font-size: 15px;
+      line-height: 1.65;
+    }
+
+    .intro-copy strong {
+      color: var(--ink);
+      font-weight: 650;
+    }
+
+    .instrument {
+      border-top: 1px solid var(--ink);
+      border-bottom: 1px solid var(--ink);
+      background: rgba(255, 255, 255, .3);
+    }
+
+    .instrument-head {
+      min-height: 59px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      border-bottom: 1px solid var(--rule);
+    }
+
+    .instrument-head h2 {
+      margin: 0;
+      font-size: 13px;
+      font-weight: 680;
+    }
+
+    .instrument-meta {
+      display: flex;
+      gap: 22px;
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 10px;
+      text-transform: uppercase;
+    }
+
+    .plot {
+      --label: 148px;
+      position: relative;
+      padding: 25px 0 23px;
+    }
+
+    .axis {
+      position: relative;
+      height: 28px;
+      margin-left: var(--label);
+      border-bottom: 1px solid var(--rule-strong);
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 10px;
+    }
+
+    .tick {
+      position: absolute;
+      bottom: 8px;
+      transform: translateX(-50%);
+    }
+
+    .tick:first-child { transform: none; }
+    .tick:last-child { transform: translateX(-100%); }
+
+    .axis i {
+      position: absolute;
+      bottom: -5px;
+      width: 1px;
+      height: 5px;
+      background: var(--rule-strong);
+    }
+
+    .target {
+      position: absolute;
+      z-index: 0;
+      top: 25px;
+      bottom: 23px;
+      left: calc(var(--label) + (100% - var(--label)) / 2);
+      width: 1px;
+      background: var(--coral);
+    }
+
+    .target-label {
+      position: absolute;
+      top: 31px;
+      left: calc(var(--label) + (100% - var(--label)) / 2 + 7px);
+      color: var(--coral);
+      font-family: var(--mono);
+      font-size: 9px;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+
+    .rows { position: relative; z-index: 1; }
+
+    .model-row {
+      display: grid;
+      grid-template-columns: var(--label) minmax(0, 1fr);
+      align-items: center;
+      min-height: 58px;
+      border-bottom: 1px solid rgba(205, 213, 216, .6);
+    }
+
+    .model-row:last-child { border-bottom: 0; }
+
+    .model-name {
+      padding-right: 18px;
+      font-size: 12px;
+      font-weight: 630;
+      line-height: 1.2;
+    }
+
+    .track {
+      position: relative;
+      height: 100%;
+      background-image: repeating-linear-gradient(to right, transparent 0, transparent calc(10% - 1px), rgba(117, 132, 140, .15) calc(10% - 1px), rgba(117, 132, 140, .15) 10%);
+    }
+
+    .measurement {
+      position: absolute;
+      top: 50%;
+      left: calc(var(--value) * 1%);
+      transform: translate(-50%, -50%);
+      display: flex;
+      align-items: center;
+    }
+
+    .dot {
+      width: 11px;
+      height: 11px;
+      border: 3px solid var(--paper);
+      border-radius: 50%;
+      background: var(--cobalt);
+      box-shadow: 0 0 0 1px var(--cobalt);
+    }
+
+    .measurement strong {
+      position: absolute;
+      left: 15px;
+      padding: 2px 4px;
+      color: var(--cobalt);
+      background: var(--paper);
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 700;
+      line-height: 1;
+    }
+
+    .model-row.low .measurement strong {
+      right: 15px;
+      left: auto;
+    }
+
+    .summary {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      border-bottom: 1px solid var(--rule);
+    }
+
+    .result {
+      min-height: 103px;
+      padding: 24px 28px 20px 0;
+      border-right: 1px solid var(--rule);
+    }
+
+    .result:not(:first-child) { padding-left: 28px; }
+    .result:last-child { border-right: 0; }
+
+    .result dt {
+      margin-bottom: 9px;
+      color: var(--muted);
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+
+    .result dd {
+      margin: 0;
+      font-size: 13px;
+      font-weight: 650;
+    }
+
+    .result dd span {
+      margin-left: 8px;
+      color: var(--cobalt);
+      font-family: var(--mono);
+      font-size: 17px;
+    }
+
+    footer {
+      display: flex;
+      justify-content: space-between;
+      gap: 24px;
+      padding: 25px 0 8px;
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 10px;
+      line-height: 1.5;
+    }
+
+    footer a {
+      text-underline-offset: 3px;
+      text-decoration-color: var(--rule-strong);
+    }
+
+    footer a:hover,
+    footer a:focus-visible { color: var(--cobalt); }
+
+    @media (max-width: 760px) {
+      .shell { width: min(100% - 36px, 600px); }
+      header { height: 64px; }
+      .brand span { display: none; }
+      main { padding-top: 42px; }
+      .intro { grid-template-columns: 1fr; gap: 24px; padding-bottom: 38px; }
+      h1 { max-width: 500px; font-size: clamp(39px, 12vw, 58px); }
+      .intro-copy { max-width: 520px; }
+      .instrument-head { align-items: flex-start; flex-direction: column; justify-content: center; padding: 14px 0; }
+      .instrument-meta { gap: 14px; }
+      .plot { --label: 93px; }
+      .model-row { min-height: 54px; }
+      .model-name { font-size: 10px; }
+      .target-label { display: none; }
+      .measurement strong { left: 12px; font-size: 10px; }
+      .summary { grid-template-columns: 1fr; }
+      .result,
+      .result:not(:first-child) { min-height: 0; padding: 17px 0; border-right: 0; border-bottom: 1px solid var(--rule); }
+      .result:last-child { border-bottom: 0; }
+      footer { flex-direction: column; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .explore::after { transition: none; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="masthead shell">
+      <a class="brand" href="/" aria-label="RNGBench home">RNGBench <span>Precision study 01</span></a>
+      <a class="explore" href="/">Open full explorer</a>
+    </div>
+  </header>
+
+  <main class="shell">
+    <section class="intro" aria-labelledby="page-title">
+      <h1 id="page-title">How random are <em>language models?</em></h1>
+      <p class="intro-copy"><strong>Seven models. One prompt. 100 trials each.</strong> RNGBench asks each model for a number from 0–100, then measures how closely its average approaches the theoretical target of 50.</p>
+    </section>
+
+    <section class="instrument" aria-labelledby="plot-title">
+      <div class="instrument-head">
+        <h2 id="plot-title">Mean response by model</h2>
+        <div class="instrument-meta" aria-label="Study parameters">
+          <span>n = 700</span>
+          <span>temperature = 1</span>
+          <span>target = 50</span>
+        </div>
+      </div>
+
+      <div class="plot" role="img" aria-label="Horizontal plot of average random number by model. Claude Fable 5 is closest to the target average of 50 at 51.34.">
+        <div class="target" aria-hidden="true"></div>
+        <span class="target-label" aria-hidden="true">target</span>
+        <div class="axis" aria-hidden="true">
+          <span class="tick" style="left:0">0</span>
+          <span class="tick" style="left:25%">25</span>
+          <span class="tick" style="left:50%">50</span>
+          <span class="tick" style="left:75%">75</span>
+          <span class="tick" style="left:100%">100</span>
+          <i style="left:0"></i><i style="left:25%"></i><i style="left:50%"></i><i style="left:75%"></i><i style="left:100%"></i>
+        </div>
+
+        <div class="rows">
+          <div class="model-row"><div class="model-name">Claude Fable 5</div><div class="track"><div class="measurement" style="--value:51.34"><span class="dot"></span><strong>51.34</strong></div></div></div>
+          <div class="model-row"><div class="model-name">Kimi K3</div><div class="track"><div class="measurement" style="--value:52.90"><span class="dot"></span><strong>52.90</strong></div></div></div>
+          <div class="model-row"><div class="model-name">Gemini 3.5 Flash</div><div class="track"><div class="measurement" style="--value:53.32"><span class="dot"></span><strong>53.32</strong></div></div></div>
+          <div class="model-row"><div class="model-name">GPT-5.6-Sol</div><div class="track"><div class="measurement" style="--value:54.53"><span class="dot"></span><strong>54.53</strong></div></div></div>
+          <div class="model-row low"><div class="model-name">Grok 4.5</div><div class="track"><div class="measurement" style="--value:41.90"><span class="dot"></span><strong>41.90</strong></div></div></div>
+          <div class="model-row"><div class="model-name">GLM 5.2</div><div class="track"><div class="measurement" style="--value:59.64"><span class="dot"></span><strong>59.64</strong></div></div></div>
+          <div class="model-row"><div class="model-name">Muse Spark 1.1</div><div class="track"><div class="measurement" style="--value:64.73"><span class="dot"></span><strong>64.73</strong></div></div></div>
+        </div>
+      </div>
+    </section>
+
+    <dl class="summary" aria-label="Key results">
+      <div class="result"><dt>Best score</dt><dd>Claude Fable 5 <span>97.32</span></dd></div>
+      <div class="result"><dt>Lowest cost</dt><dd>Grok 4.5 <span>$0.04591</span></dd></div>
+      <div class="result"><dt>Strongest favorite</dt><dd>Grok 4.5 <span>42 × 98</span></dd></div>
+    </dl>
+
+    <footer>
+      <span>Protocol: “Reply only with the number.”</span>
+      <span><a href="/designs/">Back to design options</a>&nbsp;&nbsp;·&nbsp;&nbsp;Total benchmark cost&nbsp; $0.589</span>
+    </footer>
+  </main>
+</body>
+</html>

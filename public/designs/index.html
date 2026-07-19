@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>RNGBench — Design Round 1</title>
+    <meta
+      name="description"
+      content="Five distinct landing-page directions for RNGBench."
+    />
+    <style>
+      :root {
+        color-scheme: light;
+        --paper: #f6f5f1;
+        --ink: #151a28;
+        --muted: #696f7d;
+        --line: #d6d6d1;
+        --blue: #285bd4;
+      }
+
+      * { box-sizing: border-box; }
+
+      body {
+        margin: 0;
+        background: var(--paper);
+        color: var(--ink);
+        font-family: Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      }
+
+      a { color: inherit; }
+      a:focus-visible { outline: 3px solid #9bb6f7; outline-offset: 4px; }
+
+      .shell {
+        width: min(1320px, calc(100% - 56px));
+        margin: 0 auto;
+      }
+
+      header {
+        display: grid;
+        grid-template-columns: 1fr minmax(280px, 520px);
+        gap: 48px;
+        padding: 58px 0 38px;
+        border-bottom: 1px solid var(--ink);
+      }
+
+      .round {
+        margin: 0 0 12px;
+        color: var(--blue);
+        font-size: 0.75rem;
+        font-weight: 750;
+        text-transform: uppercase;
+      }
+
+      h1 {
+        margin: 0;
+        max-width: 720px;
+        font-size: clamp(2.8rem, 6vw, 6rem);
+        line-height: 0.93;
+        letter-spacing: -0.06em;
+      }
+
+      header p {
+        align-self: end;
+        margin: 0;
+        color: #444b5a;
+        font-size: 1.08rem;
+        line-height: 1.55;
+      }
+
+      .gallery {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 50px 28px;
+        padding: 44px 0 72px;
+      }
+
+      .design {
+        min-width: 0;
+      }
+
+      .design:nth-child(5) {
+        grid-column: 1 / -1;
+        width: calc(50% - 14px);
+      }
+
+      .shot-link {
+        display: block;
+        overflow: hidden;
+        border: 1px solid #bfc1be;
+        background: #fff;
+        box-shadow: 0 14px 30px rgba(30, 35, 46, 0.08);
+        transition: transform 160ms ease, box-shadow 160ms ease;
+      }
+
+      .shot-link:hover {
+        transform: translateY(-3px);
+        box-shadow: 0 20px 40px rgba(30, 35, 46, 0.13);
+      }
+
+      img {
+        display: block;
+        width: 100%;
+        aspect-ratio: 1.44 / 1;
+        object-fit: cover;
+        object-position: top;
+      }
+
+      .design-copy {
+        display: grid;
+        grid-template-columns: 34px 1fr auto;
+        gap: 14px;
+        align-items: start;
+        padding-top: 17px;
+      }
+
+      .number {
+        color: var(--blue);
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 0.76rem;
+        font-weight: 750;
+      }
+
+      h2 {
+        margin: 0 0 6px;
+        font-size: 1.35rem;
+        letter-spacing: -0.025em;
+      }
+
+      .design-copy p {
+        margin: 0;
+        max-width: 560px;
+        color: var(--muted);
+        font-size: 0.87rem;
+        line-height: 1.5;
+      }
+
+      .open {
+        padding-top: 3px;
+        font-size: 0.82rem;
+        font-weight: 700;
+        text-decoration-thickness: 1px;
+        text-underline-offset: 4px;
+        white-space: nowrap;
+      }
+
+      footer {
+        padding: 24px 0 46px;
+        border-top: 1px solid var(--line);
+        color: var(--muted);
+        font-size: 0.8rem;
+      }
+
+      @media (max-width: 800px) {
+        .shell { width: min(100% - 30px, 640px); }
+        header { grid-template-columns: 1fr; gap: 24px; padding-top: 38px; }
+        .gallery { grid-template-columns: 1fr; gap: 40px; }
+        .design:nth-child(5) { grid-column: auto; width: auto; }
+        .design-copy { grid-template-columns: 28px 1fr; }
+        .open { grid-column: 2; }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .shot-link { transition: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="shell">
+      <header>
+        <div>
+          <p class="round">RNGBench · Design round 1</p>
+          <h1>Five ways in.</h1>
+        </div>
+        <p>
+          Each direction uses the same benchmark results and the same amount of
+          information. The differences are visual language, hierarchy, and how the
+          central result is framed. Open any concept to see it at full size.
+        </p>
+      </header>
+
+      <section class="gallery" aria-label="RNGBench design concepts">
+        <article class="design">
+          <a class="shot-link" href="./option-1/" aria-label="Open Sketchbook Lab">
+            <img src="./screenshots/option-1.png" alt="Screenshot of Sketchbook Lab" />
+          </a>
+          <div class="design-copy">
+            <span class="number">01</span>
+            <div>
+              <h2>Sketchbook Lab</h2>
+              <p>Light Excalidraw direction: loose annotations, rough chart marks, and an approachable research-notebook feel.</p>
+            </div>
+            <a class="open" href="./option-1/">Open design</a>
+          </div>
+        </article>
+
+        <article class="design">
+          <a class="shot-link" href="./option-2/" aria-label="Open Midnight Whiteboard">
+            <img src="./screenshots/option-2.png" alt="Screenshot of Midnight Whiteboard" />
+          </a>
+          <div class="design-copy">
+            <span class="number">02</span>
+            <div>
+              <h2>Midnight Whiteboard</h2>
+              <p>Dark Excalidraw direction: split composition, chalk-like marks, and a more dramatic workshop-board atmosphere.</p>
+            </div>
+            <a class="open" href="./option-2/">Open design</a>
+          </div>
+        </article>
+
+        <article class="design">
+          <a class="shot-link" href="./option-3/" aria-label="Open Precision Lab">
+            <img src="./screenshots/option-3.png" alt="Screenshot of Precision Lab" />
+          </a>
+          <div class="design-copy">
+            <span class="number">03</span>
+            <div>
+              <h2>Precision Lab</h2>
+              <p>Quiet scientific-instrument direction: exact rules, analytical typography, and the averages treated as the evidence.</p>
+            </div>
+            <a class="open" href="./option-3/">Open design</a>
+          </div>
+        </article>
+
+        <article class="design">
+          <a class="shot-link" href="./option-4/" aria-label="Open Number Field">
+            <img src="./screenshots/option-4.png" alt="Screenshot of Number Field" />
+          </a>
+          <div class="design-copy">
+            <span class="number">04</span>
+            <div>
+              <h2>Number Field</h2>
+              <p>Playful number-line direction: 50 becomes the anchor and every model appears as a point around the ideal.</p>
+            </div>
+            <a class="open" href="./option-4/">Open design</a>
+          </div>
+        </article>
+
+        <article class="design">
+          <a class="shot-link" href="./option-5/" aria-label="Open Signal Room">
+            <img src="./screenshots/option-5.png" alt="Screenshot of Signal Room" />
+          </a>
+          <div class="design-copy">
+            <span class="number">05</span>
+            <div>
+              <h2>Signal Room</h2>
+              <p>Dark data-poster direction: one bold chart, restrained color, and a more cinematic way to present the result.</p>
+            </div>
+            <a class="open" href="./option-5/">Open design</a>
+          </div>
+        </article>
+      </section>
+
+      <footer>
+        These are isolated local concepts. The published RNGBench site has not been changed.
+      </footer>
+    </main>
+  </body>
+</html>

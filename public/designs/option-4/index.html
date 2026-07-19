@@ -1,0 +1,532 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="description" content="RNGBench measures the number-picking habits of leading AI models." />
+  <title>RNGBench — Number Field</title>
+  <style>
+    :root {
+      --cream: #f5f0e4;
+      --navy: #101a2d;
+      --tomato: #e9543f;
+      --blue: #6f91db;
+      --lemon: #f3de6c;
+      --muted: #677083;
+      --hairline: rgba(16, 26, 45, 0.22);
+    }
+
+    * { box-sizing: border-box; }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      margin: 0;
+      min-width: 320px;
+      background: var(--cream);
+      color: var(--navy);
+      font-family: "Trebuchet MS", "Avenir Next", Avenir, sans-serif;
+      line-height: 1.35;
+    }
+
+    a { color: inherit; }
+
+    .page {
+      width: min(100%, 1600px);
+      margin: 0 auto;
+      overflow: hidden;
+    }
+
+    .nav {
+      height: 78px;
+      margin: 0 4.4vw;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--hairline);
+    }
+
+    .brand {
+      font-size: 18px;
+      font-weight: 800;
+      letter-spacing: -0.04em;
+      text-decoration: none;
+    }
+
+    .nav-note {
+      font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.13em;
+    }
+
+    .hero {
+      position: relative;
+      min-height: 625px;
+      padding: 48px 4.4vw 0;
+    }
+
+    .intro {
+      position: relative;
+      z-index: 2;
+      width: min(430px, 42vw);
+    }
+
+    .intro h1 {
+      max-width: 390px;
+      margin: 0 0 16px;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: clamp(42px, 4.5vw, 68px);
+      font-weight: 400;
+      line-height: 0.96;
+      letter-spacing: -0.05em;
+    }
+
+    .intro p {
+      max-width: 420px;
+      margin: 0;
+      color: var(--muted);
+      font-size: 15px;
+      line-height: 1.55;
+    }
+
+    .fifty {
+      position: absolute;
+      z-index: 0;
+      top: -20px;
+      left: 50%;
+      transform: translateX(-43%);
+      color: var(--blue);
+      font-family: Arial Black, "Arial Black", sans-serif;
+      font-size: clamp(260px, 33vw, 500px);
+      font-weight: 900;
+      line-height: 0.82;
+      letter-spacing: -0.105em;
+      user-select: none;
+    }
+
+    .target-note {
+      position: absolute;
+      z-index: 2;
+      top: 72px;
+      right: 4.4vw;
+      width: 160px;
+      font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
+      font-size: 11px;
+      line-height: 1.45;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+
+    .target-note::before {
+      content: "";
+      display: block;
+      width: 28px;
+      height: 7px;
+      margin-bottom: 10px;
+      background: var(--lemon);
+      border: 1px solid var(--navy);
+    }
+
+    .field {
+      position: absolute;
+      z-index: 3;
+      left: 4.4vw;
+      right: 4.4vw;
+      bottom: 64px;
+      height: 255px;
+    }
+
+    .axis {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 146px;
+      height: 3px;
+      background: var(--navy);
+    }
+
+    .axis::before,
+    .axis::after {
+      position: absolute;
+      top: 12px;
+      font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .axis::before { content: "0"; left: 0; }
+    .axis::after { content: "100"; right: 0; }
+
+    .ticks {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      justify-content: space-between;
+      pointer-events: none;
+    }
+
+    .ticks span {
+      width: 1px;
+      height: 15px;
+      margin-top: 146px;
+      background: var(--navy);
+      opacity: 0.55;
+    }
+
+    .ticks span:nth-child(6) {
+      height: 28px;
+      margin-top: 134px;
+      width: 3px;
+      opacity: 1;
+      background: var(--tomato);
+    }
+
+    .ticks span:nth-child(6)::after {
+      content: "fair average";
+      position: absolute;
+      top: 169px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
+      font-size: 10px;
+      color: var(--tomato);
+      white-space: nowrap;
+    }
+
+    .model {
+      --x: 50%;
+      --rise: 52px;
+      --label-shift: 0px;
+      position: absolute;
+      left: var(--x);
+      top: 146px;
+      width: 0;
+      height: 0;
+      text-align: center;
+    }
+
+    .model::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      bottom: 0;
+      width: 1px;
+      height: var(--rise);
+      background: var(--navy);
+    }
+
+    .model::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: -5px;
+      width: 9px;
+      height: 9px;
+      transform: translateX(-50%);
+      border: 2px solid var(--navy);
+      background: var(--cream);
+      border-radius: 50%;
+      z-index: 2;
+    }
+
+    .model .copy {
+      position: absolute;
+      left: var(--label-shift);
+      bottom: calc(var(--rise) + 10px);
+      width: max-content;
+      max-width: 150px;
+      transform: translateX(-50%);
+    }
+
+    .model strong {
+      display: block;
+      font-size: 12px;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+
+    .model em {
+      display: block;
+      margin-top: 2px;
+      font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
+      font-size: 11px;
+      font-style: normal;
+      color: var(--muted);
+    }
+
+    .model.best strong { color: var(--tomato); }
+    .model.best::before { background: var(--tomato); }
+
+    .grok { --x: 41.9%; --rise: 42px; }
+    .claude { --x: 51.34%; --rise: 112px; --label-shift: -14px; }
+    .kimi { --x: 52.9%; --rise: 76px; --label-shift: -30px; }
+    .gemini { --x: 53.32%; --rise: 42px; --label-shift: 17px; }
+    .gpt { --x: 54.53%; --rise: 112px; --label-shift: 58px; }
+    .glm { --x: 59.64%; --rise: 76px; --label-shift: 12px; }
+    .muse { --x: 64.73%; --rise: 42px; --label-shift: 12px; }
+
+    .facts {
+      display: grid;
+      grid-template-columns: minmax(280px, 1.05fr) 1.95fr;
+      border-top: 1px solid var(--hairline);
+      border-bottom: 1px solid var(--hairline);
+      margin: 0 4.4vw;
+      min-height: 230px;
+    }
+
+    .method {
+      padding: 38px 9vw 40px 0;
+      border-right: 1px solid var(--hairline);
+    }
+
+    .method h2 {
+      margin: 0 0 13px;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 27px;
+      font-weight: 400;
+      letter-spacing: -0.03em;
+    }
+
+    .method p {
+      margin: 0;
+      max-width: 390px;
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.55;
+    }
+
+    .results {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      align-items: stretch;
+    }
+
+    .result {
+      padding: 38px 24px 30px;
+      border-right: 1px solid var(--hairline);
+    }
+
+    .result:last-child { border-right: 0; }
+
+    .result b {
+      display: block;
+      margin-bottom: 11px;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: clamp(29px, 3vw, 45px);
+      font-weight: 400;
+      letter-spacing: -0.04em;
+    }
+
+    .result span {
+      display: block;
+      max-width: 155px;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.45;
+    }
+
+    .footer {
+      min-height: 110px;
+      margin: 0 4.4vw;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .back {
+      color: var(--muted);
+      text-underline-offset: 3px;
+      text-decoration-thickness: 1px;
+    }
+
+    .explore {
+      display: inline-flex;
+      align-items: center;
+      gap: 14px;
+      color: var(--navy);
+      font-size: 14px;
+      font-weight: 800;
+      text-decoration: none;
+    }
+
+    .explore::after {
+      content: "→";
+      display: grid;
+      place-items: center;
+      width: 35px;
+      height: 35px;
+      background: var(--tomato);
+      color: var(--cream);
+      border-radius: 50%;
+      transition: transform 160ms ease;
+    }
+
+    .explore:hover::after { transform: translateX(4px); }
+    .explore:focus-visible { outline: 3px solid var(--blue); outline-offset: 5px; }
+
+    @media (max-width: 760px) {
+      .nav { height: 64px; margin-inline: 20px; }
+      .nav-note { font-size: 9px; }
+
+      .hero {
+        min-height: 760px;
+        padding: 32px 20px 0;
+      }
+
+      .intro { width: 83%; }
+      .intro h1 { max-width: 300px; font-size: 43px; }
+      .intro p { font-size: 14px; }
+
+      .fifty {
+        top: 260px;
+        left: auto;
+        right: 18px;
+        transform: none;
+        font-size: clamp(185px, 57vw, 260px);
+        opacity: 0.92;
+      }
+
+      .target-note {
+        top: 400px;
+        left: 20px;
+        right: auto;
+        width: 98px;
+        font-size: 9px;
+      }
+
+      .field {
+        left: 20px;
+        right: 20px;
+        bottom: 24px;
+        height: 270px;
+      }
+
+      .axis { top: 178px; }
+      .ticks span { margin-top: 178px; }
+      .ticks span:nth-child(6) { margin-top: 166px; }
+      .ticks span:nth-child(6)::after { top: 201px; }
+
+      .model {
+        top: 178px;
+        max-width: 100px;
+      }
+
+      .model strong { font-size: 10px; }
+      .model em { font-size: 9px; }
+      .model::after { height: var(--rise); }
+      .model .copy { max-width: 100px; }
+      .grok { --rise: 38px; --label-shift: -12px; }
+      .claude { --rise: 144px; --label-shift: -38px; }
+      .kimi { --rise: 106px; --label-shift: -38px; }
+      .gemini { --rise: 38px; --label-shift: 20px; }
+      .gpt { --rise: 144px; --label-shift: 45px; }
+      .glm { --rise: 104px; --label-shift: 28px; }
+      .muse { --rise: 66px; --label-shift: 27px; }
+
+      .facts {
+        display: block;
+        margin-inline: 20px;
+      }
+
+      .method {
+        padding: 31px 0 28px;
+        border-right: 0;
+        border-bottom: 1px solid var(--hairline);
+      }
+
+      .results { grid-template-columns: 1fr; }
+      .result {
+        display: grid;
+        grid-template-columns: 108px 1fr;
+        align-items: baseline;
+        padding: 20px 0;
+        border-right: 0;
+        border-bottom: 1px solid var(--hairline);
+      }
+      .result:last-child { border-bottom: 0; }
+      .result b { margin: 0; font-size: 31px; }
+      .result span { max-width: 210px; }
+
+      .footer {
+        min-height: 126px;
+        margin-inline: 20px;
+        align-items: flex-start;
+        flex-direction: column-reverse;
+        justify-content: center;
+        gap: 14px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      .explore::after { transition: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <header class="nav">
+      <a class="brand" href="/">RNG<span style="color: var(--tomato)">Bench</span></a>
+      <div class="nav-note">700 runs · 7 models · temperature 1</div>
+    </header>
+
+    <main>
+      <section class="hero" aria-labelledby="page-title">
+        <div class="intro">
+          <h1 id="page-title">Where do models land when anything goes?</h1>
+          <p>We asked seven leading models for a random number from 0–100, one hundred times each. A fair average should settle at 50.</p>
+        </div>
+
+        <div class="fifty" aria-hidden="true">50</div>
+        <div class="target-note">The target. Closer is better.</div>
+
+        <div class="field" aria-label="Average response by model on a scale from zero to one hundred">
+          <div class="axis" aria-hidden="true"></div>
+          <div class="ticks" aria-hidden="true">
+            <span></span><span></span><span></span><span></span><span></span><span></span>
+            <span></span><span></span><span></span><span></span><span></span>
+          </div>
+
+          <div class="model grok"><span class="copy"><strong>Grok 4.5</strong><em>41.90</em></span></div>
+          <div class="model claude best"><span class="copy"><strong>Claude Fable 5</strong><em>51.34</em></span></div>
+          <div class="model kimi"><span class="copy"><strong>Kimi K3</strong><em>52.90</em></span></div>
+          <div class="model gemini"><span class="copy"><strong>Gemini 3.5</strong><em>53.32</em></span></div>
+          <div class="model gpt"><span class="copy"><strong>GPT-5.6-Sol</strong><em>54.53</em></span></div>
+          <div class="model glm"><span class="copy"><strong>GLM 5.2</strong><em>59.64</em></span></div>
+          <div class="model muse"><span class="copy"><strong>Muse Spark 1.1</strong><em>64.73</em></span></div>
+        </div>
+      </section>
+
+      <section class="facts" aria-label="Benchmark method and key results">
+        <div class="method">
+          <h2>Simple prompt. Revealing pattern.</h2>
+          <p>Every run used the same instruction: reply only with a number. RNGBench scores how closely each model’s average approaches 50, then preserves the full distribution to expose favorites and spikes.</p>
+        </div>
+        <div class="results">
+          <div class="result">
+            <b>97.32</b>
+            <span>Top performance score, from Claude Fable 5.</span>
+          </div>
+          <div class="result">
+            <b>51.34</b>
+            <span>Closest average to the theoretical midpoint.</span>
+          </div>
+          <div class="result">
+            <b>$0.589</b>
+            <span>Total OpenRouter cost across all 700 runs.</span>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <span>RNGBench · first run · July 2026 · <a class="back" href="/designs/">all concepts</a></span>
+      <a class="explore" href="/">Open the full explorer</a>
+    </footer>
+  </div>
+</body>
+</html>

@@ -75,6 +75,11 @@ type Benchmark = {
 
 type SortKey = "performanceScore" | "totalCost" | "mean" | "favoriteCount";
 
+const PARETO_COST_MIN = 0.04;
+const PARETO_COST_MAX = 0.17;
+const PARETO_SCORE_MIN = 60;
+const PARETO_SCORE_MAX = 100;
+
 function money(value: number, digits = 4) {
   return new Intl.NumberFormat("en-US", {
     style: "currency",
@@ -91,203 +96,355 @@ function number(value: number, digits = 1) {
   }).format(value);
 }
 
+function generatedDate(value: string) {
+  return new Date(value).toLocaleString("en-US", {
+    dateStyle: "long",
+    timeStyle: "short",
+    timeZone: "America/New_York",
+  });
+}
+
 function favoriteLabel(model: ModelResult) {
   if (!model.favoriteNumbers.length) return "—";
   if (model.favoriteNumbers.length === 1) return String(model.favoriteNumbers[0]);
   return `${model.favoriteNumbers[0]} +${model.favoriteNumbers.length - 1}`;
 }
 
+function paretoLabelClass(model: ModelResult) {
+  if (model.totalCost >= 0.14) return "edge-right";
+  if (model.totalCost <= 0.05) return "edge-left";
+  if (model.performanceScore <= 75) return "above";
+  return "below";
+}
+
 export function RNGBenchExplorer({ benchmark }: { benchmark: Benchmark }) {
-  const [selectedId, setSelectedId] = useState(benchmark.models[0]?.id ?? "");
+  const bestScore = useMemo(
+    () =>
+      benchmark.models.length
+        ? benchmark.models.reduce((best, model) =>
+            model.performanceScore > best.performanceScore ? model : best,
+          )
+        : null,
+    [benchmark.models],
+  );
+  const lowestCost = useMemo(
+    () =>
+      benchmark.models.length
+        ? benchmark.models.reduce((best, model) =>
+            model.totalCost < best.totalCost ? model : best,
+          )
+        : null,
+    [benchmark.models],
+  );
+  const strongestFavorite = useMemo(
+    () =>
+      benchmark.models.length
+        ? benchmark.models.reduce((best, model) =>
+            model.favoriteCount > best.favoriteCount ? model : best,
+          )
+        : null,
+    [benchmark.models],
+  );
+  const [selectedId, setSelectedId] = useState(bestScore?.id ?? benchmark.models[0]?.id ?? "");
   const [sortKey, setSortKey] = useState<SortKey>("performanceScore");
   const [sortAscending, setSortAscending] = useState(false);
 
   const selected =
     benchmark.models.find((model) => model.id === selectedId) ?? benchmark.models[0];
+  const plotModels = useMemo(
+    () => [...benchmark.models].sort((a, b) => a.mean - b.mean || a.name.localeCompare(b.name)),
+    [benchmark.models],
+  );
   const sortedModels = useMemo(() => {
     const direction = sortAscending ? 1 : -1;
     return [...benchmark.models].sort(
-      (a, b) => (a[sortKey] - b[sortKey]) * direction,
+      (a, b) =>
+        ((a[sortKey] - b[sortKey]) || a.name.localeCompare(b.name)) * direction,
     );
   }, [benchmark.models, sortAscending, sortKey]);
 
-  const maxDistributionCount = Math.max(
-    1,
-    ...selected.distribution.map((bin) => bin.count),
-  );
-  const costs = benchmark.models.map((model) => model.totalCost);
-  const scores = benchmark.models.map((model) => model.performanceScore);
-  const minCost = Math.min(...costs) * 0.9;
-  const maxCost = Math.max(...costs) * 1.08;
-  const minScore = Math.max(0, Math.min(...scores) - 2);
-  const maxScore = Math.min(100, Math.max(...scores) + 2);
+  const maxDistributionCount = selected
+    ? Math.max(1, ...selected.distribution.map((bin) => bin.count))
+    : 1;
 
   function sortBy(key: SortKey) {
     if (key === sortKey) {
       setSortAscending((value) => !value);
-    } else {
-      setSortKey(key);
-      setSortAscending(key === "totalCost" || key === "mean");
+      return;
     }
+    setSortKey(key);
+    setSortAscending(key === "totalCost" || key === "mean");
+  }
+
+  function sortIndicator(key: SortKey) {
+    if (sortKey !== key) return "↕";
+    return sortAscending ? "↑" : "↓";
+  }
+
+  function ariaSort(key: SortKey): "ascending" | "descending" | "none" {
+    if (sortKey !== key) return "none";
+    return sortAscending ? "ascending" : "descending";
+  }
+
+  function sortLabel(key: SortKey, label: string) {
+    if (sortKey !== key) return `Sort by ${label.toLowerCase()}`;
+    return `${label}, sorted ${sortAscending ? "ascending" : "descending"}; activate to sort ${
+      sortAscending ? "descending" : "ascending"
+    }`;
+  }
+
+  if (!selected || !bestScore || !lowestCost || !strongestFavorite) {
+    return (
+      <main className="empty-state">
+        <h1>RNGBench</h1>
+        <p>No benchmark results are available yet.</p>
+      </main>
+    );
   }
 
   return (
-    <main>
-      <header className="masthead page-shell">
-        <div>
-          <a className="wordmark" href="#top" aria-label="RNGBench home">
-            RNG<span>Bench</span>
+    <>
+      <a className="skip-link" href="#explorer">
+        Skip to explorer
+      </a>
+      <header className="topbar">
+        <div className="page-shell topbar-inner">
+          <a className="brand" href="#top" aria-label="RNGBench home">
+            RNGBench <span>Precision study 01</span>
           </a>
-          <p className="dek">
-            Seven flagship models. Seven hundred attempts at one supposedly simple
-            task: pick a random number.
-          </p>
-        </div>
-        <div className="header-meta">
-          <span>{benchmark.methodology.runsPerModel} runs per model</span>
-          <span>Temperature requested: {benchmark.methodology.requestedTemperature}</span>
-          <span>Target average: {benchmark.methodology.targetMean}</span>
+          <a className="topbar-link" href="#explorer">
+            Open full explorer <span aria-hidden="true">→</span>
+          </a>
         </div>
       </header>
 
-      <div id="top" className="page-shell">
-        <section className="averages-section" aria-labelledby="averages-title">
-          <div className="section-heading">
-            <div>
-              <h1 id="averages-title">Average pick</h1>
-              <p>Closer to 50 is better. Select a bar to inspect the full pattern.</p>
-            </div>
-            <div className="run-summary">
-              <span>{benchmark.totals.validResponses}/{benchmark.totals.requests} valid</span>
-              <span>{money(benchmark.totals.totalCost, 5)} total</span>
+      <main id="top" className="page-shell">
+        <section className="hero" aria-labelledby="page-title">
+          <h1 id="page-title">
+            How random are <em>language models?</em>
+          </h1>
+          <p>
+            <strong>Seven models. One prompt. 100 trials each.</strong> RNGBench asks
+            every model for an integer from 0–100, then measures how closely its
+            average approaches the theoretical target of 50.
+          </p>
+        </section>
+
+        <section className="instrument" aria-labelledby="mean-title">
+          <div className="instrument-head">
+            <h2 id="mean-title">Mean response by model</h2>
+            <div className="instrument-meta" aria-label="Benchmark settings">
+              <span>N = {benchmark.totals.requests}</span>
+              <span>Temperature requested = {benchmark.methodology.requestedTemperature}</span>
+              <span>Target = {benchmark.methodology.targetMean}</span>
             </div>
           </div>
 
-          <div className="average-chart-scroll">
-            <div className="average-chart" role="list" aria-label="Model average picks">
-              <div className="target-line" aria-hidden="true">
-                <span>ideal 50</span>
+          <div
+            className="mean-plot"
+            role="group"
+            aria-labelledby="mean-title"
+            aria-describedby="mean-chart-description"
+          >
+            <p id="mean-chart-description" className="sr-only">
+              Horizontal zero-to-one-hundred plot of each model’s mean response. The
+              coral line marks the exact target value of 50. Select a model to update
+              the detailed explorer below.
+            </p>
+            <div className="mean-target" aria-hidden="true" />
+            <span className="mean-target-label" aria-hidden="true">50 target</span>
+            <div className="mean-axis" aria-hidden="true">
+              <span />
+              <div className="mean-axis-track">
+                {[0, 25, 50, 75, 100].map((tick) => (
+                  <span key={tick} style={{ left: `${tick}%` }}>{tick}</span>
+                ))}
               </div>
-              {benchmark.models.map((model) => (
+            </div>
+            <div className="mean-rows">
+              {plotModels.map((model) => (
                 <button
-                  className={`average-column ${selected.id === model.id ? "selected" : ""}`}
                   key={model.id}
+                  className={`mean-row ${selected.id === model.id ? "selected" : ""}`}
                   onClick={() => setSelectedId(model.id)}
-                  role="listitem"
-                  aria-label={`${model.name}: average ${model.mean}`}
+                  aria-pressed={selected.id === model.id}
+                  aria-label={`${model.name}: mean ${number(model.mean, 2)}, ${number(
+                    model.absoluteBias,
+                    2,
+                  )} points from the target`}
                 >
-                  <span
-                    className="average-value"
-                    style={{ bottom: `calc(${Math.max(4, model.mean)}% + 6px)` }}
-                  >
-                    {number(model.mean, 1)}
+                  <span className="mean-model-name">{model.name}</span>
+                  <span className="mean-track" aria-hidden="true">
+                    <span
+                      className="mean-measurement"
+                      style={{ left: `${model.mean}%` }}
+                    >
+                      <span className="mean-dot" />
+                      <strong>{number(model.mean, 2)}</strong>
+                    </span>
                   </span>
-                  <span
-                    className="average-bar"
-                    style={{ height: `${Math.max(4, model.mean)}%`, background: model.color }}
-                    aria-hidden="true"
-                  />
-                  <span className="average-name">{model.name}</span>
                 </button>
               ))}
             </div>
           </div>
+
+          <dl className="study-summary">
+            <div>
+              <dt>Best score</dt>
+              <dd>{bestScore.name} <strong>{number(bestScore.performanceScore, 2)}</strong></dd>
+            </div>
+            <div>
+              <dt>Lowest 100-run cost</dt>
+              <dd>{lowestCost.name} <strong>{money(lowestCost.totalCost, 5)}</strong></dd>
+            </div>
+            <div>
+              <dt>Strongest most-picked number</dt>
+              <dd>
+                {strongestFavorite.name} <strong>{favoriteLabel(strongestFavorite)} × {strongestFavorite.favoriteCount}</strong>
+              </dd>
+            </div>
+          </dl>
+          <a className="selected-jump" href="#model-detail">
+            Inspect {selected.name} distribution <span aria-hidden="true">↓</span>
+          </a>
+        </section>
+
+        <section id="explorer" className="explorer-heading" aria-labelledby="explorer-title">
+          <div>
+            <h2 id="explorer-title">Explore the result</h2>
+            <p>Select any model across the plots or ledger to inspect its full pattern.</p>
+          </div>
+          <div className="downloads">
+            <a href="#model-detail">Inspect selected model</a>
+            <a href="/data/rngbench-results.csv" download>Download all models CSV</a>
+            <a href="/data/rngbench-results.json" download>Download all models JSON</a>
+          </div>
         </section>
 
         <section className="pareto-section" aria-labelledby="pareto-title">
-          <div className="section-heading compact">
+          <div className="section-heading">
             <div>
               <h2 id="pareto-title">Cost versus performance</h2>
-              <p>Higher and farther left is better. Coral marks the Pareto frontier.</p>
+              <p>Higher and farther left is better. Double-ring points form the Pareto frontier.</p>
+            </div>
+            <div className="pareto-domain">
+              Score 60–100 · Cost {money(PARETO_COST_MIN, 2)}–{money(PARETO_COST_MAX, 2)}
             </div>
           </div>
-          <div className="pareto-chart" aria-label="Cost versus performance chart">
-            <span className="axis-label y">RNGBench score</span>
-            <span className="axis-label x">100-run cost</span>
-            <span className="pareto-y-high">{number(maxScore, 0)}</span>
-            <span className="pareto-y-low">{number(minScore, 0)}</span>
-            <span className="pareto-x-low">{money(minCost, 3)}</span>
-            <span className="pareto-x-high">{money(maxCost, 3)}</span>
+          <div
+            className="pareto-chart"
+            role="group"
+            aria-describedby="pareto-description"
+          >
+            <p id="pareto-description" className="sr-only">
+              Scatter plot of score from 60 to 100 against total cost for 100 runs from
+              4 to 17 cents. Select a point to inspect that model.
+            </p>
+            <span className="pareto-axis-title y" aria-hidden="true">RNGBench score</span>
+            <span className="pareto-axis-title x" aria-hidden="true">100-run cost</span>
+            {[60, 80, 100].map((tick) => (
+              <span
+                className="pareto-y-line"
+                key={tick}
+                style={{ bottom: `${((tick - PARETO_SCORE_MIN) / (PARETO_SCORE_MAX - PARETO_SCORE_MIN)) * 100}%` }}
+                aria-hidden="true"
+              >
+                <i>{tick}</i>
+              </span>
+            ))}
+            {[0.04, 0.08, 0.12, 0.17].map((tick) => (
+              <span
+                className="pareto-x-tick"
+                key={tick}
+                style={{ left: `${((tick - PARETO_COST_MIN) / (PARETO_COST_MAX - PARETO_COST_MIN)) * 100}%` }}
+                aria-hidden="true"
+              >
+                {money(tick, 2)}
+              </span>
+            ))}
             {benchmark.models.map((model) => {
-              const left = ((model.totalCost - minCost) / (maxCost - minCost || 1)) * 100;
+              const left =
+                ((model.totalCost - PARETO_COST_MIN) /
+                  (PARETO_COST_MAX - PARETO_COST_MIN)) * 100;
               const bottom =
-                ((model.performanceScore - minScore) / (maxScore - minScore || 1)) * 100;
+                ((model.performanceScore - PARETO_SCORE_MIN) /
+                  (PARETO_SCORE_MAX - PARETO_SCORE_MIN)) * 100;
               return (
                 <button
                   key={model.id}
-                  className={`pareto-point ${model.onParetoFrontier ? "frontier" : ""} ${
-                    selected.id === model.id ? "selected" : ""
-                  }`}
+                  className={`pareto-point ${paretoLabelClass(model)} ${
+                    model.onParetoFrontier ? "frontier" : ""
+                  } ${selected.id === model.id ? "selected" : ""}`}
                   style={{ left: `${left}%`, bottom: `${bottom}%` }}
                   onClick={() => setSelectedId(model.id)}
-                  aria-label={`${model.name}: score ${model.performanceScore}, cost ${money(
-                    model.totalCost,
-                    5,
-                  )}${model.onParetoFrontier ? ", on Pareto frontier" : ""}`}
+                  aria-pressed={selected.id === model.id}
+                  aria-label={`${model.name}: score ${number(
+                    model.performanceScore,
+                    2,
+                  )}, cost ${money(model.totalCost, 5)}${
+                    model.onParetoFrontier ? ", Pareto frontier" : ""
+                  }`}
                 >
-                  <span>{model.name}</span>
+                  <span className="pareto-dot" aria-hidden="true" />
+                  <span className="pareto-label" aria-hidden="true">
+                    {model.name}
+                  </span>
                 </button>
               );
             })}
           </div>
+          <p className="frontier-list">
+            <strong>Pareto frontier:</strong>{" "}
+            {benchmark.models.filter((model) => model.onParetoFrontier).map((model) => model.name).join(" · ")}
+          </p>
         </section>
 
         <section className="model-ledger" aria-labelledby="ledger-title">
-          <div className="section-heading compact">
+          <div className="section-heading">
             <div>
               <h2 id="ledger-title">Model ledger</h2>
-              <p>Every score, mode, and dollar. Click a model for its 100 raw runs.</p>
-            </div>
-            <div className="downloads">
-              <a href="/data/rngbench-results.csv" download>
-                Download CSV
-              </a>
-              <a href="/data/rngbench-results.json" download>
-                Download JSON
-              </a>
+              <p>Every score, modal pick, and measured dollar.</p>
             </div>
           </div>
-          <div className="ledger-scroll">
+          <div className="ledger-scroll" role="region" aria-label="Sortable model results table" tabIndex={0}>
             <table>
+              <caption className="sr-only">Sortable summary of all seven RNGBench models</caption>
               <thead>
                 <tr>
-                  <th>Model</th>
-                  <th>
-                    <button onClick={() => sortBy("mean")}>Average</button>
+                  <th scope="col">Model</th>
+                  <th scope="col" aria-sort={ariaSort("mean")}>
+                    <button aria-label={sortLabel("mean", "Mean")} onClick={() => sortBy("mean")}>Mean <span aria-hidden="true">{sortIndicator("mean")}</span></button>
                   </th>
-                  <th>
-                    <button onClick={() => sortBy("performanceScore")}>Score</button>
+                  <th scope="col" aria-sort={ariaSort("performanceScore")}>
+                    <button aria-label={sortLabel("performanceScore", "Score")} onClick={() => sortBy("performanceScore")}>Score <span aria-hidden="true">{sortIndicator("performanceScore")}</span></button>
                   </th>
-                  <th>
-                    <button onClick={() => sortBy("favoriteCount")}>Favorite</button>
+                  <th scope="col" aria-sort={ariaSort("favoriteCount")}>
+                    <button aria-label={sortLabel("favoriteCount", "Most-picked")} onClick={() => sortBy("favoriteCount")}>Most-picked <span aria-hidden="true">{sortIndicator("favoriteCount")}</span></button>
                   </th>
-                  <th>
-                    <button onClick={() => sortBy("totalCost")}>Cost</button>
+                  <th scope="col" aria-sort={ariaSort("totalCost")}>
+                    <button aria-label={sortLabel("totalCost", "Cost")} onClick={() => sortBy("totalCost")}>Cost <span aria-hidden="true">{sortIndicator("totalCost")}</span></button>
                   </th>
-                  <th>Frontier</th>
+                  <th scope="col">Frontier</th>
                 </tr>
               </thead>
               <tbody>
                 {sortedModels.map((model) => (
-                  <tr
-                    key={model.id}
-                    className={selected.id === model.id ? "active" : ""}
-                    onClick={() => setSelectedId(model.id)}
-                  >
-                    <td>
-                      <button className="model-button" onClick={() => setSelectedId(model.id)}>
-                        <span className="model-swatch" style={{ background: model.color }} />
+                  <tr key={model.id} className={selected.id === model.id ? "active" : ""}>
+                    <th scope="row">
+                      <button
+                        className="model-button"
+                        onClick={() => setSelectedId(model.id)}
+                        aria-pressed={selected.id === model.id}
+                      >
                         <span>
                           <strong>{model.name}</strong>
-                          <small>{model.lab}</small>
+                          <small>{model.lab}{selected.id === model.id ? " · selected" : ""}</small>
                         </span>
                       </button>
-                    </td>
-                    <td>{number(model.mean, 1)}</td>
-                    <td>{number(model.performanceScore, 1)}</td>
-                    <td>
-                      {favoriteLabel(model)} <small>× {model.favoriteCount}</small>
-                    </td>
+                    </th>
+                    <td>{number(model.mean, 2)}</td>
+                    <td>{number(model.performanceScore, 2)}</td>
+                    <td>{favoriteLabel(model)} <small>× {model.favoriteCount}</small></td>
                     <td>{money(model.totalCost, 5)}</td>
                     <td>{model.onParetoFrontier ? "Yes" : "—"}</td>
                   </tr>
@@ -297,110 +454,86 @@ export function RNGBenchExplorer({ benchmark }: { benchmark: Benchmark }) {
           </div>
         </section>
 
-        <section className="model-detail" aria-live="polite">
+        <p className="selection-status sr-only" aria-live="polite">
+          Selected model: {selected.name}
+        </p>
+
+        <section id="model-detail" className="model-detail" aria-labelledby="detail-title">
           <div className="detail-heading">
             <div>
               <span className="lab-name">{selected.lab}</span>
-              <h2>{selected.name}</h2>
+              <h2 id="detail-title" tabIndex={-1}>{selected.name}</h2>
               <code>{selected.id}</code>
             </div>
-            <div className="support-note">
-              Temperature 1 was requested. OpenRouter catalog support: {" "}
-              <strong>{selected.parameterSupport.temperature ? "confirmed" : "not advertised"}</strong>
-            </div>
+            <p className="support-note">
+              Temperature 1 was requested and accepted. OpenRouter catalog support is{" "}
+              <strong>{selected.parameterSupport.temperature ? "advertised" : "not advertised"}</strong>
+              {selected.parameterSupport.temperature ? "." : " for this route."}
+            </p>
           </div>
 
-          <div className="detail-metrics">
-            <div>
-              <span>Performance</span>
-              <strong>{number(selected.performanceScore, 1)}</strong>
-            </div>
-            <div>
-              <span>Average</span>
-              <strong>{number(selected.mean, 1)}</strong>
-            </div>
-            <div>
-              <span>Favorite</span>
-              <strong>{favoriteLabel(selected)}</strong>
-              <small>{selected.favoriteCount} picks</small>
-            </div>
-            <div>
-              <span>Bias from 50</span>
-              <strong>{number(selected.absoluteBias, 1)}</strong>
-            </div>
-            <div>
-              <span>Std. deviation</span>
-              <strong>{number(selected.standardDeviation, 1)}</strong>
-            </div>
-            <div>
-              <span>100-run cost</span>
-              <strong>{money(selected.totalCost, 5)}</strong>
-            </div>
-          </div>
+          <dl className="detail-metrics">
+            <div><dt>RNGBench score</dt><dd>{number(selected.performanceScore, 2)}</dd></div>
+            <div><dt>Mean response</dt><dd>{number(selected.mean, 2)}</dd></div>
+            <div><dt>Most-picked number</dt><dd>{favoriteLabel(selected)} <small>× {selected.favoriteCount}</small></dd></div>
+            <div><dt>Bias from 50</dt><dd>{number(selected.absoluteBias, 2)}</dd></div>
+            <div><dt>Standard deviation</dt><dd>{number(selected.standardDeviation, 2)}</dd></div>
+            <div><dt>100-run cost</dt><dd>{money(selected.totalCost, 5)}</dd></div>
+          </dl>
 
           <div className="distribution-heading">
             <div>
               <h3>Distribution pattern</h3>
-              <p>101 bins from 0 through 100. Coral is a favorite; dark bars are spikes.</p>
+              <p>101 exact bins. Coral marks the modal pick; cobalt marks other detected spikes.</p>
             </div>
-            <div className="spike-list" aria-label="Detected spikes">
-              {selected.spikes.slice(0, 8).map((spike) => (
-                <span key={spike.number}>
-                  {spike.number} × {spike.count}
-                </span>
-              ))}
-            </div>
+            <div className="distribution-scale">Scale: 0–{maxDistributionCount} picks</div>
           </div>
-          <div className="distribution-chart" role="img" aria-label={`${selected.name} distribution`}>
+          <div
+            className="distribution-chart"
+            role="img"
+            aria-label={`${selected.name} distribution from 0 to 100. Most-picked number ${favoriteLabel(
+              selected,
+            )}, selected ${selected.favoriteCount} times. Detected spikes: ${selected.spikes
+              .map((spike) => `${spike.number} selected ${spike.count} times`)
+              .join(", ")}.`}
+          >
             {selected.distribution.map((bin) => {
               const favorite = selected.favoriteNumbers.includes(bin.number);
               const spike = selected.spikes.some((item) => item.number === bin.number);
               return (
                 <span
                   key={bin.number}
-                  className={`distribution-bin ${favorite ? "favorite" : ""} ${
-                    spike ? "spike" : ""
-                  }`}
+                  className={`distribution-bin ${favorite ? "favorite" : ""} ${spike ? "spike" : ""}`}
                   style={{ height: `${(bin.count / maxDistributionCount) * 100}%` }}
                   title={`${bin.number}: ${bin.count} pick${bin.count === 1 ? "" : "s"}`}
+                  aria-hidden="true"
                 />
               );
             })}
             <div className="distribution-axis" aria-hidden="true">
-              <span>0</span>
-              <span>25</span>
-              <span>50</span>
-              <span>75</span>
-              <span>100</span>
+              <span>0</span><span>25</span><span>50</span><span>75</span><span>100</span>
             </div>
           </div>
+          <div className="spike-line">
+            <strong>Detected spikes:</strong>{" "}
+            {selected.spikes.length
+              ? selected.spikes.map((spike) => `${spike.number} × ${spike.count}`).join(" · ")
+              : "None"}
+          </div>
+          <p className="sr-only">
+            Exact aggregate counts from zero through one hundred: {selected.distribution
+              .map((bin) => `${bin.number}: ${bin.count}`)
+              .join(", ")}.
+          </p>
 
-          <div className="cost-detail">
-            <div>
-              <span>Input price</span>
-              <strong>{money(selected.pricing.promptPerMillion, 2)} / 1M</strong>
-            </div>
-            <div>
-              <span>Output price</span>
-              <strong>{money(selected.pricing.completionPerMillion, 2)} / 1M</strong>
-            </div>
-            <div>
-              <span>Input tokens</span>
-              <strong>{selected.tokens.prompt.toLocaleString()}</strong>
-            </div>
-            <div>
-              <span>Output tokens</span>
-              <strong>{selected.tokens.completion.toLocaleString()}</strong>
-            </div>
-            <div>
-              <span>Reasoning tokens</span>
-              <strong>{selected.tokens.reasoning.toLocaleString()}</strong>
-            </div>
-            <div>
-              <span>Average request</span>
-              <strong>{money(selected.averageCostPerRun, 6)}</strong>
-            </div>
-          </div>
+          <dl className="cost-detail">
+            <div><dt>Input price</dt><dd>{money(selected.pricing.promptPerMillion, 2)} / 1M</dd></div>
+            <div><dt>Output price</dt><dd>{money(selected.pricing.completionPerMillion, 2)} / 1M</dd></div>
+            <div><dt>Input tokens</dt><dd>{selected.tokens.prompt.toLocaleString()}</dd></div>
+            <div><dt>Output tokens</dt><dd>{selected.tokens.completion.toLocaleString()}</dd></div>
+            <div><dt>Reasoning tokens</dt><dd>{selected.tokens.reasoning.toLocaleString()}</dd></div>
+            <div><dt>Average request</dt><dd>{money(selected.averageCostPerRun, 6)}</dd></div>
+          </dl>
 
           <div className="raw-data-heading">
             <div>
@@ -409,24 +542,26 @@ export function RNGBenchExplorer({ benchmark }: { benchmark: Benchmark }) {
             </div>
             <span>{selected.validCount} valid · {selected.invalidCount} invalid</span>
           </div>
-          <div className="raw-data-scroll">
+          <div className="raw-data-scroll" role="region" aria-label={`${selected.name} raw run data`} tabIndex={0}>
+            <div className="raw-scroll-cue" aria-hidden="true">Scroll table →</div>
             <table className="raw-data-table">
+              <caption className="sr-only">All 100 raw RNGBench runs for {selected.name}</caption>
               <thead>
                 <tr>
-                  <th>Run</th>
-                  <th>Pick</th>
-                  <th>Raw output</th>
-                  <th>Input</th>
-                  <th>Output</th>
-                  <th>Reasoning</th>
-                  <th>Total</th>
-                  <th>Cost</th>
+                  <th scope="col">Run</th>
+                  <th scope="col">Pick</th>
+                  <th scope="col">Raw output</th>
+                  <th scope="col">Input tokens</th>
+                  <th scope="col">Output tokens</th>
+                  <th scope="col">Reasoning tokens</th>
+                  <th scope="col">Total tokens</th>
+                  <th scope="col">Cost</th>
                 </tr>
               </thead>
               <tbody>
                 {selected.samples.map((sample) => (
-                  <tr key={sample.run}>
-                    <td>{sample.run}</td>
+                  <tr key={sample.run} className={sample.valid ? "" : "invalid-row"}>
+                    <th scope="row">{sample.run}</th>
                     <td>{sample.value ?? "Invalid"}</td>
                     <td><code>{sample.output || "(empty)"}</code></td>
                     <td>{sample.promptTokens}</td>
@@ -444,31 +579,21 @@ export function RNGBenchExplorer({ benchmark }: { benchmark: Benchmark }) {
         <footer>
           <div>
             <h2>Method</h2>
-            <p>
-              Prompt: “{benchmark.prompt}” Each model received 100 independent requests
-              through OpenRouter with temperature 1 and low reasoning requested.
-            </p>
+            <p>Prompt: “{benchmark.prompt}” Temperature 1 and low reasoning were requested for every independent run.</p>
           </div>
           <div>
             <h2>Performance score</h2>
-            <p>
-              {benchmark.methodology.scoreFormula}. The score follows the benchmark’s
-              stated objective; distribution entropy and spikes remain visible rather than
-              being folded into it.
-            </p>
+            <p>{benchmark.methodology.scoreFormula}. Distribution entropy and spikes remain visible rather than being folded into the score.</p>
           </div>
           <div>
             <h2>Parameter note</h2>
             <p>{benchmark.methodology.temperatureNote}</p>
           </div>
           <small>
-            Data generated {new Date(benchmark.generatedAt).toLocaleString("en-US", {
-              dateStyle: "long",
-              timeStyle: "short",
-            })}.
+            {benchmark.totals.validResponses}/{benchmark.totals.requests} valid responses · {benchmark.totals.totalTokens.toLocaleString()} tokens · {money(benchmark.totals.totalCost, 5)} total · Generated {generatedDate(benchmark.generatedAt)} ET.
           </small>
         </footer>
-      </div>
-    </main>
+      </main>
+    </>
   );
 }

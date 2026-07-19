@@ -1,0 +1,434 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Signal Room — a dark data-poster concept for RNGBench.">
+  <title>RNGBench — Signal Room</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --ink: #09090a;
+      --bone: #f2eee4;
+      --muted: #9b9b95;
+      --line: #343437;
+      --blue: #3978ff;
+      --red: #ff5a3c;
+      --mint: #b8f4d0;
+    }
+
+    * { box-sizing: border-box; }
+
+    html { background: var(--ink); }
+
+    body {
+      margin: 0;
+      min-width: 320px;
+      background: var(--ink);
+      color: var(--bone);
+      font-family: Arial, Helvetica, sans-serif;
+      font-variant-numeric: tabular-nums;
+    }
+
+    a { color: inherit; }
+
+    a:focus-visible {
+      outline: 3px solid var(--blue);
+      outline-offset: 5px;
+    }
+
+    .page {
+      width: min(100%, 1600px);
+      min-height: 100svh;
+      margin: 0 auto;
+      padding: 28px 40px 32px;
+    }
+
+    .masthead {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 36px;
+      border-bottom: 1px solid var(--line);
+      padding-bottom: 16px;
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+
+    .identity {
+      display: flex;
+      align-items: baseline;
+      gap: 14px;
+    }
+
+    .identity__name { color: var(--bone); }
+    .identity__room { color: var(--mint); }
+
+    .explorer-link {
+      text-decoration: none;
+      border-bottom: 1px solid var(--bone);
+      padding-bottom: 3px;
+    }
+
+    .explorer-link:hover { color: var(--mint); border-color: var(--mint); }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+    }
+
+    .compare-link {
+      color: var(--muted);
+      font-size: 10px;
+      text-decoration: none;
+    }
+
+    .compare-link:hover { color: var(--bone); }
+
+    .intro {
+      display: grid;
+      grid-template-columns: minmax(0, 1.45fr) minmax(240px, .55fr);
+      gap: 48px;
+      align-items: end;
+      padding: 48px 0 42px;
+    }
+
+    h1 {
+      max-width: 940px;
+      margin: 0;
+      font-size: clamp(64px, 7.7vw, 122px);
+      font-weight: 800;
+      letter-spacing: -0.075em;
+      line-height: .82;
+    }
+
+    .intro__copy {
+      max-width: 360px;
+      margin: 0;
+      color: #c3c2bc;
+      font-size: 17px;
+      line-height: 1.42;
+    }
+
+    .intro__copy strong { color: var(--bone); font-weight: 700; }
+
+    .chart {
+      position: relative;
+      height: 492px;
+      border-top: 1px solid var(--line);
+      border-bottom: 1px solid var(--line);
+      padding-left: 44px;
+    }
+
+    .plot {
+      position: relative;
+      height: 420px;
+      border-left: 1px solid var(--line);
+      border-bottom: 1px solid var(--line);
+    }
+
+    .guide {
+      position: absolute;
+      left: 0;
+      right: 0;
+      border-top: 1px solid var(--line);
+      pointer-events: none;
+    }
+
+    .guide--100 { top: 0; }
+    .guide--75 { top: 25%; }
+    .guide--50 { top: 50%; border-color: var(--blue); }
+    .guide--25 { top: 75%; }
+
+    .guide__label {
+      position: absolute;
+      right: calc(100% + 10px);
+      top: -7px;
+      width: 32px;
+      color: var(--muted);
+      font-size: 10px;
+      font-weight: 700;
+      text-align: right;
+    }
+
+    .guide--50 .guide__label { color: var(--blue); }
+
+    .zero {
+      position: absolute;
+      right: calc(100% + 10px);
+      bottom: -5px;
+      width: 32px;
+      color: var(--muted);
+      font-size: 10px;
+      font-weight: 700;
+      text-align: right;
+    }
+
+    .bars {
+      position: absolute;
+      inset: 0 2.5% 0;
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: clamp(16px, 3.4vw, 58px);
+      align-items: end;
+    }
+
+    .bar-item {
+      display: flex;
+      height: 100%;
+      min-width: 0;
+      flex-direction: column;
+      justify-content: flex-end;
+      align-items: stretch;
+    }
+
+    .bar {
+      position: relative;
+      height: calc(var(--mean) * 1%);
+      min-height: 4px;
+      background: var(--bone);
+    }
+
+    .bar--winner { background: var(--mint); }
+    .bar--low { background: var(--blue); }
+    .bar--high { background: var(--red); }
+
+    .bar__value {
+      position: absolute;
+      left: 50%;
+      bottom: calc(100% + 8px);
+      transform: translateX(-50%);
+      color: var(--bone);
+      font-size: clamp(16px, 1.6vw, 25px);
+      font-weight: 800;
+      white-space: nowrap;
+    }
+
+    .bar--winner .bar__value { color: var(--mint); }
+    .bar--low .bar__value { color: #72a0ff; }
+    .bar--high .bar__value { color: var(--red); }
+
+    .bar__name {
+      position: absolute;
+      top: calc(100% + 15px);
+      left: 50%;
+      width: min-content;
+      min-width: 70px;
+      transform: translateX(-50%);
+      color: #b3b2ad;
+      font-size: 11px;
+      font-weight: 700;
+      line-height: 1.14;
+      text-align: center;
+    }
+
+    .bar--winner .bar__name { color: var(--mint); }
+
+    .caption {
+      display: flex;
+      justify-content: space-between;
+      gap: 24px;
+      padding: 46px 0 0;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+
+    .caption strong { color: var(--bone); }
+
+    .verdict {
+      margin: 0;
+      padding: 30px 0 0;
+      font-size: clamp(19px, 2vw, 30px);
+      font-weight: 700;
+      line-height: 1.22;
+    }
+
+    .verdict__winner { color: var(--mint); }
+    .verdict__cheap { color: #72a0ff; }
+    .verdict__surprise { color: var(--red); }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    @media (max-width: 760px) {
+      .page { padding: 20px 18px 26px; }
+
+      .masthead { padding-bottom: 13px; }
+
+      .identity { gap: 8px; }
+
+      .intro {
+        grid-template-columns: 1fr;
+        gap: 24px;
+        padding: 40px 0 36px;
+      }
+
+      h1 {
+        font-size: clamp(52px, 17vw, 76px);
+        letter-spacing: -0.07em;
+      }
+
+      .intro__copy { max-width: 31rem; font-size: 15px; }
+
+      .chart {
+        height: 474px;
+        padding-left: 26px;
+      }
+
+      .plot { height: 392px; }
+
+      .bars {
+        left: 1%;
+        right: 1%;
+        gap: 8px;
+      }
+
+      .guide__label,
+      .zero {
+        right: calc(100% + 6px);
+        width: 20px;
+        font-size: 9px;
+      }
+
+      .bar__value {
+        bottom: calc(100% + 5px);
+        font-size: 12px;
+      }
+
+      .bar__name {
+        min-width: 0;
+        width: 40px;
+        top: calc(100% + 11px);
+        font-size: 8px;
+      }
+
+      .caption {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 6px;
+        padding-top: 42px;
+      }
+
+      .verdict { padding-top: 25px; }
+    }
+
+    @media (max-width: 420px) {
+      .identity__room { display: none; }
+      .explorer-link { font-size: 11px; }
+      .chart { height: 450px; }
+      .plot { height: 370px; }
+      .bar__value { font-size: 10px; }
+      .bar__name { width: 37px; font-size: 7px; }
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      .explorer-link { transition: color 140ms ease, border-color 140ms ease; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header class="masthead">
+      <div class="identity" aria-label="RNGBench, Signal Room design">
+        <span class="identity__name">RNGBench</span>
+        <span class="identity__room">05 / Signal Room</span>
+      </div>
+      <nav class="nav-links" aria-label="Design navigation">
+        <a class="compare-link" href="/designs/">Compare options</a>
+        <a class="explorer-link" href="/">Full explorer</a>
+      </nav>
+    </header>
+
+    <section class="intro" aria-labelledby="page-title">
+      <h1 id="page-title">Random isn’t<br>a vibe. It’s data.</h1>
+      <p class="intro__copy">
+        Seven flagship models were each asked for a number from 0–100, one hundred times. RNGBench measures how closely their collective instinct lands on the theoretical mean: <strong>50.</strong>
+      </p>
+    </section>
+
+    <figure class="chart" aria-labelledby="chart-title chart-desc">
+      <figcaption class="sr-only">
+        <span id="chart-title">Average number selected by each model</span>
+        <span id="chart-desc">Claude Fable 5 is closest to the target average of 50 at 51.34.</span>
+      </figcaption>
+
+      <div class="plot" role="img" aria-label="Bar chart of model averages from zero to one hundred. Claude Fable 5: 51.34. Kimi K3: 52.90. Gemini 3.5 Flash: 53.32. GPT-5.6-Sol: 54.53. GLM 5.2: 59.64. Muse Spark 1.1: 64.73. Grok 4.5: 41.90.">
+        <div class="guide guide--100"><span class="guide__label">100</span></div>
+        <div class="guide guide--75"><span class="guide__label">75</span></div>
+        <div class="guide guide--50"><span class="guide__label">50</span></div>
+        <div class="guide guide--25"><span class="guide__label">25</span></div>
+        <span class="zero">0</span>
+
+        <div class="bars" aria-hidden="true">
+          <div class="bar-item">
+            <div class="bar bar--low" style="--mean: 41.90">
+              <span class="bar__value">41.90</span>
+              <span class="bar__name">Grok<br>4.5</span>
+            </div>
+          </div>
+          <div class="bar-item">
+            <div class="bar bar--winner" style="--mean: 51.34">
+              <span class="bar__value">51.34</span>
+              <span class="bar__name">Claude<br>Fable 5</span>
+            </div>
+          </div>
+          <div class="bar-item">
+            <div class="bar" style="--mean: 52.90">
+              <span class="bar__value">52.90</span>
+              <span class="bar__name">Kimi<br>K3</span>
+            </div>
+          </div>
+          <div class="bar-item">
+            <div class="bar" style="--mean: 53.32">
+              <span class="bar__value">53.32</span>
+              <span class="bar__name">Gemini<br>3.5 Flash</span>
+            </div>
+          </div>
+          <div class="bar-item">
+            <div class="bar" style="--mean: 54.53">
+              <span class="bar__value">54.53</span>
+              <span class="bar__name">GPT-5.6<br>Sol</span>
+            </div>
+          </div>
+          <div class="bar-item">
+            <div class="bar" style="--mean: 59.64">
+              <span class="bar__value">59.64</span>
+              <span class="bar__name">GLM<br>5.2</span>
+            </div>
+          </div>
+          <div class="bar-item">
+            <div class="bar bar--high" style="--mean: 64.73">
+              <span class="bar__value">64.73</span>
+              <span class="bar__name">Muse<br>Spark 1.1</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="caption" aria-hidden="true">
+        <span><strong>Mean answer</strong> / 0–100</span>
+        <span>700 runs · $0.589 total</span>
+      </div>
+    </figure>
+
+    <p class="verdict">
+      <span class="verdict__winner">Claude wins at 97.32.</span>
+      <span class="verdict__cheap">Grok costs least.</span>
+      <span class="verdict__surprise">It also answered 42 in 98 of 100 runs.</span>
+    </p>
+  </main>
+</body>
+</html>
