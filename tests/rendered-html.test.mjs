@@ -29,6 +29,14 @@ test("server-renders the complete RNGBench explorer", async () => {
 
   const html = await response.text();
   assert.match(html, /<title>RNGBench — How random are flagship models\?<\/title>/i);
+  assert.match(html, /<link rel="icon" href="\/favicon\.png" sizes="128x128" type="image\/png"/i);
+  assert.match(
+    html,
+    /<meta property="og:image" content="https:\/\/rngbench\.adamholter\.chatgpt\.site\/og\.png\?v=20260720"/i,
+  );
+  assert.match(html, /<meta property="og:image:width" content="1200"/i);
+  assert.match(html, /<meta property="og:image:height" content="630"/i);
+  assert.match(html, /<meta name="twitter:card" content="summary_large_image"/i);
   assert.match(html, /How random are/);
   assert.match(html, /language models\?/);
   assert.match(html, /Mean response by model/);
