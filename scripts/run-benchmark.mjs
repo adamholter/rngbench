@@ -1,4 +1,5 @@
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { randomInt } from "node:crypto";
 import path from "node:path";
 
 const ROOT = process.cwd();
@@ -272,7 +273,9 @@ function summarize(model, samples, catalogEntry) {
   const normalizedEntropy = (entropy / Math.log2(101)) * 100;
   const validRate = validSamples.length / samples.length;
   const absoluteBias = Math.abs(mean - 50);
-  const performanceScore = Math.max(0, 100 - absoluteBias * 2) * validRate;
+  const meanScore = Math.max(0, 100 - absoluteBias * 2) * validRate;
+  const performanceScore = normalizedEntropy * validRate;
+  const randomScore = randomInt(0, 101);
 
   const totals = samples.reduce(
     (accumulator, sample) => {
@@ -317,6 +320,8 @@ function summarize(model, samples, catalogEntry) {
     median: round(median, 3),
     absoluteBias: round(absoluteBias, 3),
     performanceScore: round(performanceScore, 2),
+    meanScore: round(meanScore, 2),
+    randomScore,
     standardDeviation: round(standardDeviation, 3),
     normalizedEntropy: round(normalizedEntropy, 2),
     favoriteNumbers,
@@ -384,11 +389,9 @@ const dataset = {
     requestedTemperature: 1,
     requestedReasoningEffort: "low",
     scoreFormula:
-      "max(0, 100 - 2 × abs(mean - 50)) × valid response rate",
+      "Shannon entropy of the 101-bin response distribution, normalized to 0–100, multiplied by valid response rate",
     paretoDefinition:
       "A model is on the frontier when no other model is both cheaper and at least as high-scoring, with one strict improvement.",
-    temperatureNote:
-      "OpenRouter accepted temperature=1 for every request. Catalog support is recorded per model because some routes do not advertise temperature as a supported parameter.",
     spikeDefinition:
       "A number is a spike when its count is at least max(3, ceil(expected count + 2 binomial standard deviations)).",
   },

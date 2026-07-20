@@ -31,6 +31,8 @@ type ModelResult = {
   median: number;
   absoluteBias: number;
   performanceScore: number;
+  meanScore: number;
+  randomScore: number;
   standardDeviation: number;
   normalizedEntropy: number;
   favoriteNumbers: number[];
@@ -61,7 +63,6 @@ type Benchmark = {
     requestedReasoningEffort: string;
     scoreFormula: string;
     paretoDefinition: string;
-    temperatureNote: string;
     spikeDefinition: string;
   };
   totals: {
@@ -74,11 +75,41 @@ type Benchmark = {
 };
 
 type SortKey = "performanceScore" | "totalCost" | "mean" | "favoriteCount";
+type ScoreMetric = "performanceScore" | "meanScore" | "randomScore";
 
 const PARETO_COST_MIN = 0.04;
 const PARETO_COST_MAX = 0.17;
-const PARETO_SCORE_MIN = 60;
+const PARETO_SCORE_MIN = 0;
 const PARETO_SCORE_MAX = 100;
+
+const SCORE_VIEWS: {
+  key: ScoreMetric;
+  label: string;
+  title: string;
+  description: string;
+}[] = [
+  {
+    key: "performanceScore",
+    label: "Distribution",
+    title: "Distribution flatness",
+    description:
+      "The RNGBench score. Normalized Shannon entropy rewards flatter distributions; invalid responses reduce the score.",
+  },
+  {
+    key: "meanScore",
+    label: "Mean-only",
+    title: "Mean proximity",
+    description:
+      "An alternate lens based only on closeness to 50. It can be gamed by answering 50 every time.",
+  },
+  {
+    key: "randomScore",
+    label: "Random",
+    title: "Meaningless random score",
+    description:
+      "A control: one random percentage per model. It ignores everything the model actually did.",
+  },
+];
 
 function money(value: number, digits = 4) {
   return new Intl.NumberFormat("en-US", {
@@ -113,7 +144,7 @@ function favoriteLabel(model: ModelResult) {
 function paretoLabelClass(model: ModelResult) {
   if (model.totalCost >= 0.14) return "edge-right";
   if (model.totalCost <= 0.05) return "edge-left";
-  if (model.performanceScore <= 75) return "above";
+  if (model.performanceScore <= 20) return "above";
   return "below";
 }
 
@@ -148,6 +179,7 @@ export function RNGBenchExplorer({ benchmark }: { benchmark: Benchmark }) {
   const [selectedId, setSelectedId] = useState(bestScore?.id ?? benchmark.models[0]?.id ?? "");
   const [sortKey, setSortKey] = useState<SortKey>("performanceScore");
   const [sortAscending, setSortAscending] = useState(false);
+  const [scoreMetric, setScoreMetric] = useState<ScoreMetric>("performanceScore");
 
   const selected =
     benchmark.models.find((model) => model.id === selectedId) ?? benchmark.models[0];
@@ -162,6 +194,11 @@ export function RNGBenchExplorer({ benchmark }: { benchmark: Benchmark }) {
         ((a[sortKey] - b[sortKey]) || a.name.localeCompare(b.name)) * direction,
     );
   }, [benchmark.models, sortAscending, sortKey]);
+  const activeScoreView = SCORE_VIEWS.find((view) => view.key === scoreMetric) ?? SCORE_VIEWS[0];
+  const scoreModels = useMemo(
+    () => [...benchmark.models].sort((a, b) => b[scoreMetric] - a[scoreMetric] || a.name.localeCompare(b.name)),
+    [benchmark.models, scoreMetric],
+  );
 
   const maxDistributionCount = selected
     ? Math.max(1, ...selected.distribution.map((bin) => bin.count))
@@ -210,7 +247,7 @@ export function RNGBenchExplorer({ benchmark }: { benchmark: Benchmark }) {
       <header className="topbar">
         <div className="page-shell topbar-inner">
           <a className="brand" href="#top" aria-label="RNGBench home">
-            RNGBench <span>Precision study 01</span>
+            RNGBench
           </a>
           <a className="topbar-link" href="#explorer">
             Open full explorer <span aria-hidden="true">→</span>
@@ -225,8 +262,8 @@ export function RNGBenchExplorer({ benchmark }: { benchmark: Benchmark }) {
           </h1>
           <p>
             <strong>Seven models. One prompt. 100 trials each.</strong> RNGBench asks
-            every model for an integer from 0–100, then measures how closely its
-            average approaches the theoretical target of 50.
+            every model for an integer from 0–100, then measures how evenly its
+            answers cover the full range. The mean remains visible as a separate lens.
           </p>
         </section>
 
@@ -235,7 +272,6 @@ export function RNGBenchExplorer({ benchmark }: { benchmark: Benchmark }) {
             <h2 id="mean-title">Mean response by model</h2>
             <div className="instrument-meta" aria-label="Benchmark settings">
               <span>N = {benchmark.totals.requests}</span>
-              <span>Temperature requested = {benchmark.methodology.requestedTemperature}</span>
               <span>Target = {benchmark.methodology.targetMean}</span>
             </div>
           </div>
@@ -290,7 +326,7 @@ export function RNGBenchExplorer({ benchmark }: { benchmark: Benchmark }) {
 
           <dl className="study-summary">
             <div>
-              <dt>Best score</dt>
+              <dt>Best distribution score</dt>
               <dd>{bestScore.name} <strong>{number(bestScore.performanceScore, 2)}</strong></dd>
             </div>
             <div>
@@ -304,9 +340,49 @@ export function RNGBenchExplorer({ benchmark }: { benchmark: Benchmark }) {
               </dd>
             </div>
           </dl>
-          <a className="selected-jump" href="#model-detail">
-            Inspect {selected.name} distribution <span aria-hidden="true">↓</span>
-          </a>
+        </section>
+
+        <section className="score-viewer" aria-labelledby="score-viewer-title">
+          <div className="score-viewer-head">
+            <div>
+              <h2 id="score-viewer-title">Score methods</h2>
+              <p>{activeScoreView.description}</p>
+            </div>
+            <div className="score-tabs" role="tablist" aria-label="Score method">
+              {SCORE_VIEWS.map((view) => (
+                <button
+                  key={view.key}
+                  type="button"
+                  role="tab"
+                  aria-selected={scoreMetric === view.key}
+                  onClick={() => setScoreMetric(view.key)}
+                >
+                  {view.label}
+                </button>
+              ))}
+            </div>
+          </div>
+          <h3>{activeScoreView.title}</h3>
+          <div className="score-bars" role="group" aria-label={`${activeScoreView.title} by model`}>
+            {scoreModels.map((model) => {
+              const score = model[scoreMetric];
+              return (
+                <button
+                  type="button"
+                  key={model.id}
+                  className={`score-row ${selected.id === model.id ? "selected" : ""}`}
+                  onClick={() => setSelectedId(model.id)}
+                  aria-label={`${model.name}: ${number(score, 2)} percent ${activeScoreView.title.toLowerCase()}`}
+                >
+                  <span className="score-model">{model.name}</span>
+                  <span className="score-track" aria-hidden="true">
+                    <span className="score-fill" style={{ width: `${score}%` }} />
+                  </span>
+                  <strong>{number(score, 2)}%</strong>
+                </button>
+              );
+            })}
+          </div>
         </section>
 
         <section id="explorer" className="explorer-heading" aria-labelledby="explorer-title">
@@ -324,11 +400,11 @@ export function RNGBenchExplorer({ benchmark }: { benchmark: Benchmark }) {
         <section className="pareto-section" aria-labelledby="pareto-title">
           <div className="section-heading">
             <div>
-              <h2 id="pareto-title">Cost versus performance</h2>
+              <h2 id="pareto-title">Cost versus distribution score</h2>
               <p>Higher and farther left is better. Double-ring points form the Pareto frontier.</p>
             </div>
             <div className="pareto-domain">
-              Score 60–100 · Cost {money(PARETO_COST_MIN, 2)}–{money(PARETO_COST_MAX, 2)}
+              Score 0–100 · Cost {money(PARETO_COST_MIN, 2)}–{money(PARETO_COST_MAX, 2)}
             </div>
           </div>
           <div
@@ -337,12 +413,12 @@ export function RNGBenchExplorer({ benchmark }: { benchmark: Benchmark }) {
             aria-describedby="pareto-description"
           >
             <p id="pareto-description" className="sr-only">
-              Scatter plot of score from 60 to 100 against total cost for 100 runs from
+              Scatter plot of distribution score from 0 to 100 against total cost for 100 runs from
               4 to 17 cents. Select a point to inspect that model.
             </p>
             <span className="pareto-axis-title y" aria-hidden="true">RNGBench score</span>
             <span className="pareto-axis-title x" aria-hidden="true">100-run cost</span>
-            {[60, 80, 100].map((tick) => (
+            {[0, 25, 50, 75, 100].map((tick) => (
               <span
                 className="pareto-y-line"
                 key={tick}
@@ -416,7 +492,7 @@ export function RNGBenchExplorer({ benchmark }: { benchmark: Benchmark }) {
                     <button aria-label={sortLabel("mean", "Mean")} onClick={() => sortBy("mean")}>Mean <span aria-hidden="true">{sortIndicator("mean")}</span></button>
                   </th>
                   <th scope="col" aria-sort={ariaSort("performanceScore")}>
-                    <button aria-label={sortLabel("performanceScore", "Score")} onClick={() => sortBy("performanceScore")}>Score <span aria-hidden="true">{sortIndicator("performanceScore")}</span></button>
+                    <button aria-label={sortLabel("performanceScore", "Distribution score")} onClick={() => sortBy("performanceScore")}>Distribution <span aria-hidden="true">{sortIndicator("performanceScore")}</span></button>
                   </th>
                   <th scope="col" aria-sort={ariaSort("favoriteCount")}>
                     <button aria-label={sortLabel("favoriteCount", "Most-picked")} onClick={() => sortBy("favoriteCount")}>Most-picked <span aria-hidden="true">{sortIndicator("favoriteCount")}</span></button>
@@ -465,15 +541,10 @@ export function RNGBenchExplorer({ benchmark }: { benchmark: Benchmark }) {
               <h2 id="detail-title" tabIndex={-1}>{selected.name}</h2>
               <code>{selected.id}</code>
             </div>
-            <p className="support-note">
-              Temperature 1 was requested and accepted. OpenRouter catalog support is{" "}
-              <strong>{selected.parameterSupport.temperature ? "advertised" : "not advertised"}</strong>
-              {selected.parameterSupport.temperature ? "." : " for this route."}
-            </p>
           </div>
 
           <dl className="detail-metrics">
-            <div><dt>RNGBench score</dt><dd>{number(selected.performanceScore, 2)}</dd></div>
+            <div><dt>Distribution score</dt><dd>{number(selected.performanceScore, 2)}</dd></div>
             <div><dt>Mean response</dt><dd>{number(selected.mean, 2)}</dd></div>
             <div><dt>Most-picked number</dt><dd>{favoriteLabel(selected)} <small>× {selected.favoriteCount}</small></dd></div>
             <div><dt>Bias from 50</dt><dd>{number(selected.absoluteBias, 2)}</dd></div>
@@ -593,12 +664,8 @@ export function RNGBenchExplorer({ benchmark }: { benchmark: Benchmark }) {
             <p>Prompt: “{benchmark.prompt}” Temperature 1 and low reasoning were requested for every independent run.</p>
           </div>
           <div>
-            <h2>Performance score</h2>
-            <p>{benchmark.methodology.scoreFormula}. Distribution entropy and spikes remain visible rather than being folded into the score.</p>
-          </div>
-          <div>
-            <h2>Parameter note</h2>
-            <p>{benchmark.methodology.temperatureNote}</p>
+            <h2>RNGBench score</h2>
+            <p>{benchmark.methodology.scoreFormula}. A model that repeats 50 every time scores zero.</p>
           </div>
           <small>
             {benchmark.totals.validResponses}/{benchmark.totals.requests} valid responses · {benchmark.totals.totalTokens.toLocaleString()} tokens · {money(benchmark.totals.totalCost, 5)} total · Generated {generatedDate(benchmark.generatedAt)} ET.
