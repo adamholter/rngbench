@@ -37,6 +37,8 @@ test("server-renders the complete RNGBench explorer", async () => {
   assert.match(html, /Mean-only/);
   assert.match(html, />Random</);
   assert.match(html, /Cost versus distribution score/);
+  assert.match(html, /class="pareto-frontier-line"/);
+  assert.match(html, /The coral line connects the Pareto frontier/);
   assert.match(html, /Model ledger/);
   assert.match(html, /698<!-- -->\/<!-- -->700<!-- --> valid responses/);
   assert.match(html, /Download all models CSV/);

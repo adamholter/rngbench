@@ -76,11 +76,22 @@ type Benchmark = {
 
 type SortKey = "performanceScore" | "totalCost" | "mean" | "favoriteCount";
 type ScoreMetric = "performanceScore" | "meanScore" | "randomScore";
+type ParetoLabelPlacement = "above" | "below" | "left" | "right";
 
 const PARETO_COST_MIN = 0.04;
 const PARETO_COST_MAX = 0.17;
 const PARETO_SCORE_MIN = 0;
 const PARETO_SCORE_MAX = 100;
+
+const PARETO_LABEL_PLACEMENTS: Record<string, ParetoLabelPlacement> = {
+  "moonshotai/kimi-k3": "left",
+  "openai/gpt-5.6-sol": "below",
+  "anthropic/claude-fable-5": "right",
+  "meta/muse-spark-1.1": "above",
+  "x-ai/grok-4.5": "right",
+  "google/gemini-3.5-flash": "left",
+  "z-ai/glm-5.2": "above",
+};
 
 const SCORE_VIEWS: {
   key: ScoreMetric;
@@ -141,11 +152,20 @@ function favoriteLabel(model: ModelResult) {
   return `${model.favoriteNumbers[0]} +${model.favoriteNumbers.length - 1}`;
 }
 
+function paretoPosition(model: ModelResult) {
+  return {
+    left:
+      ((model.totalCost - PARETO_COST_MIN) /
+        (PARETO_COST_MAX - PARETO_COST_MIN)) * 100,
+    bottom:
+      ((model.performanceScore - PARETO_SCORE_MIN) /
+        (PARETO_SCORE_MAX - PARETO_SCORE_MIN)) * 100,
+  };
+}
+
 function paretoLabelClass(model: ModelResult) {
-  if (model.totalCost >= 0.14) return "edge-right";
-  if (model.totalCost <= 0.05) return "edge-left";
-  if (model.performanceScore <= 20) return "above";
-  return "below";
+  const placement = PARETO_LABEL_PLACEMENTS[model.id] ?? "below";
+  return `label-${placement}`;
 }
 
 export function RNGBenchExplorer({ benchmark }: { benchmark: Benchmark }) {
@@ -194,6 +214,18 @@ export function RNGBenchExplorer({ benchmark }: { benchmark: Benchmark }) {
         ((a[sortKey] - b[sortKey]) || a.name.localeCompare(b.name)) * direction,
     );
   }, [benchmark.models, sortAscending, sortKey]);
+  const frontierPoints = useMemo(
+    () =>
+      benchmark.models
+        .filter((model) => model.onParetoFrontier)
+        .sort((a, b) => a.totalCost - b.totalCost)
+        .map((model) => {
+          const { left, bottom } = paretoPosition(model);
+          return `${left},${100 - bottom}`;
+        })
+        .join(" "),
+    [benchmark.models],
+  );
   const activeScoreView = SCORE_VIEWS.find((view) => view.key === scoreMetric) ?? SCORE_VIEWS[0];
   const scoreModels = useMemo(
     () => [...benchmark.models].sort((a, b) => b[scoreMetric] - a[scoreMetric] || a.name.localeCompare(b.name)),
@@ -401,7 +433,7 @@ export function RNGBenchExplorer({ benchmark }: { benchmark: Benchmark }) {
           <div className="section-heading">
             <div>
               <h2 id="pareto-title">Cost versus distribution score</h2>
-              <p>Higher and farther left is better. Double-ring points form the Pareto frontier.</p>
+              <p>Higher and farther left is better. The coral line connects the Pareto frontier.</p>
             </div>
             <div className="pareto-domain">
               Score 0–100 · Cost {money(PARETO_COST_MIN, 2)}–{money(PARETO_COST_MAX, 2)}
@@ -438,13 +470,16 @@ export function RNGBenchExplorer({ benchmark }: { benchmark: Benchmark }) {
                 {money(tick, 2)}
               </span>
             ))}
+            <svg
+              className="pareto-frontier-line"
+              viewBox="0 0 100 100"
+              preserveAspectRatio="none"
+              aria-hidden="true"
+            >
+              <polyline points={frontierPoints} />
+            </svg>
             {benchmark.models.map((model) => {
-              const left =
-                ((model.totalCost - PARETO_COST_MIN) /
-                  (PARETO_COST_MAX - PARETO_COST_MIN)) * 100;
-              const bottom =
-                ((model.performanceScore - PARETO_SCORE_MIN) /
-                  (PARETO_SCORE_MAX - PARETO_SCORE_MIN)) * 100;
+              const { left, bottom } = paretoPosition(model);
               return (
                 <button
                   key={model.id}

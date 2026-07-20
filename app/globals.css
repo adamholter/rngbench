@@ -610,6 +610,25 @@ h3 { letter-spacing: -0.035em; }
   transform: translateY(-50%) rotate(180deg);
 }
 
+.pareto-frontier-line {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.pareto-frontier-line polyline {
+  fill: none;
+  stroke: var(--coral);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
 .pareto-point {
   position: absolute;
   z-index: 2;
@@ -653,16 +672,28 @@ h3 { letter-spacing: -0.035em; }
   top: 34px;
   left: 50%;
   width: max-content;
-  max-width: 128px;
+  padding: 2px 3px;
+  background: var(--paper);
   font-size: 10px;
   font-weight: 650;
   line-height: 1.15;
+  white-space: nowrap;
   transform: translateX(-50%);
 }
 
-.pareto-point.above .pareto-label { top: auto; bottom: 34px; }
-.pareto-point.edge-left .pareto-label { left: 11px; transform: none; }
-.pareto-point.edge-right .pareto-label { right: 11px; left: auto; transform: none; }
+.pareto-point.label-above .pareto-label { top: auto; bottom: 34px; }
+.pareto-point.label-below .pareto-label { top: 34px; }
+.pareto-point.label-left .pareto-label {
+  top: 50%;
+  right: 34px;
+  left: auto;
+  transform: translateY(-50%);
+}
+.pareto-point.label-right .pareto-label {
+  top: 50%;
+  left: 34px;
+  transform: translateY(-50%);
+}
 
 .frontier-list,
 .spike-line {
@@ -1115,10 +1146,10 @@ footer small {
     margin: 36px 22px 52px 38px;
   }
   .pareto-axis-title.y { left: -37px; }
-  .pareto-label { display: none; max-width: 82px; font-size: 8px; }
+  .pareto-label { display: none; font-size: 8px; }
   .pareto-point.selected .pareto-label { display: block; }
-  .pareto-point.edge-left .pareto-label { left: 8px; }
-  .pareto-point.edge-right .pareto-label { right: 8px; }
+  .pareto-point.label-left .pareto-label { right: 30px; }
+  .pareto-point.label-right .pareto-label { left: 30px; }
 
   .ledger-scroll table { min-width: 760px; }
 
