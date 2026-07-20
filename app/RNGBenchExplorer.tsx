@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, type CSSProperties } from "react";
 
 type Sample = {
   run: number;
@@ -490,7 +490,7 @@ export function RNGBenchExplorer({ benchmark }: { benchmark: Benchmark }) {
           </div>
           <div
             className="distribution-chart"
-            role="img"
+            role="group"
             aria-label={`${selected.name} distribution from 0 to 100. Most-picked number ${favoriteLabel(
               selected,
             )}, selected ${selected.favoriteCount} times. Detected spikes: ${selected.spikes
@@ -500,14 +500,25 @@ export function RNGBenchExplorer({ benchmark }: { benchmark: Benchmark }) {
             {selected.distribution.map((bin) => {
               const favorite = selected.favoriteNumbers.includes(bin.number);
               const spike = selected.spikes.some((item) => item.number === bin.number);
+              if (bin.count === 0) {
+                return <span key={bin.number} className="distribution-bin empty" aria-hidden="true" />;
+              }
               return (
-                <span
+                <button
                   key={bin.number}
                   className={`distribution-bin ${favorite ? "favorite" : ""} ${spike ? "spike" : ""}`}
-                  style={{ height: `${(bin.count / maxDistributionCount) * 100}%` }}
-                  title={`${bin.number}: ${bin.count} pick${bin.count === 1 ? "" : "s"}`}
-                  aria-hidden="true"
-                />
+                  style={{
+                    height: `${(bin.count / maxDistributionCount) * 100}%`,
+                    "--label-lane": bin.number % 5,
+                  } as CSSProperties}
+                  aria-label={`Number ${bin.number}: ${bin.count} pick${bin.count === 1 ? "" : "s"}`}
+                >
+                  <span className="distribution-value-label" aria-hidden="true">{bin.number}</span>
+                  <span className="distribution-tooltip" role="tooltip">
+                    <strong>{bin.number}</strong>
+                    <span>{bin.count} pick{bin.count === 1 ? "" : "s"}</span>
+                  </span>
+                </button>
               );
             })}
             <div className="distribution-axis" aria-hidden="true">

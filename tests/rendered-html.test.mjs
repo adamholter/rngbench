@@ -47,6 +47,9 @@ test("server-renders accessible chart and table semantics", async () => {
   assert.match(html, /aria-label="Claude Fable 5: mean 51\.34, 1\.34 points from the target"/);
   assert.match(html, /aria-sort="descending"/);
   assert.match(html, /Exact aggregate counts from zero through one hundred/);
+  assert.match(html, /aria-label="Number 47: 79 picks"/);
+  assert.match(html, /class="distribution-value-label"/);
+  assert.match(html, /class="distribution-tooltip" role="tooltip"/);
   assert.match(html, /All 100 raw RNGBench runs for .*?Claude Fable 5/);
   assert.match(html, /Temperature 1 was requested and accepted/);
 });
